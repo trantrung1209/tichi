@@ -9,6 +9,8 @@ import '../app/strings.dart';
 import '../app/theme.dart';
 import '../core/finance/money.dart';
 import 'add_transaction_screen.dart';
+import 'avatar.dart';
+import 'month_calendar.dart';
 import 'backup_screen.dart';
 import 'goal_detail_screen.dart';
 import 'icons.dart';
@@ -31,7 +33,7 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
         children: [
-          _Greeting(name: store.userName, now: now),
+          _Greeting(name: store.userName, avatarId: store.avatar, now: now),
           const SizedBox(height: 16),
           if (store.backupDue(now)) ...[
             _BackupBanner(
@@ -67,6 +69,8 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          MonthCalendar(now: now),
           if (summary.goal != null) ...[
             const SizedBox(height: 12),
             _GoalCard(summary: summary),
@@ -257,30 +261,46 @@ class _GoalCard extends StatelessWidget {
 /// Lời chào ở đầu Trang chủ: tên gọi của người dùng, câu chúc theo giờ và
 /// tháng đang xem. Tên dài thì cắt bớt, không làm vỡ bố cục.
 class _Greeting extends StatelessWidget {
-  const _Greeting({required this.name, required this.now});
+  const _Greeting(
+      {required this.name, required this.avatarId, required this.now});
 
   final String? name;
+  final String? avatarId;
   final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      key: const Key('home-greeting'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${TichiStrings.timeGreeting(now)} · ${monthLabel(now.year, now.month)}',
-          style: TichiText.caption,
+    return Row(children: [
+      Expanded(
+        child: Column(
+          key: const Key('home-greeting'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${TichiStrings.timeGreeting(now)} · ${monthLabel(now.year, now.month)}',
+              style: TichiText.caption,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              TichiStrings.hello(name),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TichiText.pageTitle,
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          TichiStrings.hello(name),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TichiText.pageTitle,
+      ),
+      const SizedBox(width: 12),
+      Semantics(
+        button: true,
+        label: tr('Đổi ảnh đại diện', 'Change avatar'),
+        child: GestureDetector(
+          key: const Key('home-avatar'),
+          onTap: () => showAvatarPicker(context),
+          child: UserAvatar(name: name, avatarId: avatarId, size: 46),
         ),
-      ],
-    );
+      ),
+    ]);
   }
 }
 

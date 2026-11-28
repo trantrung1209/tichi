@@ -7,6 +7,8 @@ import 'package:tichi/core/finance/finance_core.dart';
 import 'package:tichi/core/l10n.dart';
 import 'package:tichi/main.dart';
 import 'package:tichi/ui/about_screen.dart';
+import 'package:tichi/ui/glass_tab_bar.dart';
+import 'package:tichi/ui/home_screen.dart';
 import 'package:tichi/ui/more_screen.dart';
 import 'package:tichi/ui/savings_screen.dart';
 import 'package:tichi/ui/transactions_screen.dart';
@@ -76,7 +78,7 @@ void main() {
 
   Future<void> openTab(WidgetTester tester, IconData icon) async {
     await tester.tap(find.descendant(
-        of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+        of: find.byType(GlassTabBar), matching: find.byIcon(icon)));
     await tester.pumpAndSettle();
   }
 
@@ -227,7 +229,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex,
         0);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -352,9 +354,9 @@ void main() {
   testWidgets('đổi sang giao diện tối rồi về sáng', (tester) async {
     await openApp(tester);
     await openTab(tester, Icons.more_horiz);
-    ThemeData theme() => Theme.of(tester.element(find.byType(NavigationBar)));
+    ThemeData theme() => Theme.of(tester.element(find.byType(GlassTabBar)));
     int tab() =>
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex;
 
     await scrollInMore(tester, find.text('Tối'));
     await tester.tap(find.text('Tối'));
@@ -388,6 +390,56 @@ void main() {
     expect(find.byKey(const Key('form-error')), findsNothing);
     expect(totalAssets(tester), '−55.000 ₫');
     expect(core.activeTransactionCount(), 1);
+  });
+
+  testWidgets('lịch tháng hiện tổng thu trừ chi của ngày, chạm để xem',
+      (tester) async {
+    final now = DateTime.now();
+    String key(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await openApp(tester, data: (store) {
+      final cash = store.spendingWallets().first.id;
+      store.addIncome(
+          requestId: 'in', walletId: cash, amountMinor: 500000, date: key(now));
+      store.addExpense(
+          requestId: 'out', walletId: cash, amountMinor: 120000, date: key(now));
+    });
+    expect(store.dailyNet(now.year, now.month), {now.day: 380000});
+    final cell = find.byKey(Key('day-${now.day}'));
+    await tester.scrollUntilVisible(cell, 200,
+        scrollable: find
+            .descendant(
+                of: find.byType(HomeScreen), matching: find.byType(Scrollable))
+            .first);
+    await Scrollable.ensureVisible(tester.element(cell), alignment: 0.4);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: cell, matching: find.text('+380k')),
+        findsOneWidget);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('day-total'))).data,
+        '+380.000 ₫');
+  });
+
+  testWidgets('chọn avatar con vật trong hồ sơ', (tester) async {
+    await openApp(tester);
+    expect(store.avatar, isNull);
+    await openTab(tester, Icons.more_horiz);
+    await tester.tap(find.byKey(const Key('profile-avatar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('avatar-fox')));
+    await tester.pumpAndSettle();
+    expect(store.avatar, 'fox');
+    expect(find.descendant(
+            of: find.byKey(const Key('profile-avatar')),
+            matching: find.byType(Image)),
+        findsOneWidget);
+    // Bỏ avatar thì quay về chữ cái đầu.
+    await tester.tap(find.byKey(const Key('profile-avatar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('avatar-initial')));
+    await tester.pumpAndSettle();
+    expect(store.avatar, isNull);
   });
 
   testWidgets('các mục Ngân sách, Tiết kiệm, Thêm mở được với dữ liệu thật',

@@ -165,3 +165,28 @@ String groupAmountInput(String raw, String currency) {
   if (digits.isEmpty) return '';
   return _group(int.parse(digits), '.');
 }
+
+String _oneDecimal(int value, int unit, {String? separator}) {
+  final tenths = (value * 10 + unit ~/ 2) ~/ unit;
+  final whole = tenths ~/ 10;
+  final fraction = tenths % 10;
+  final sep = separator ?? (L10n.en ? '.' : ',');
+  return fraction == 0 ? '$whole' : '$whole$sep$fraction';
+}
+
+/// Số tiền rút gọn cho ô lịch, có dấu: 1.250.000 VND → "+1,3tr" ("+1.3M"
+/// tiếng Anh); 85.000 → "−85k"; 12.345 USD (cent) → "+$123".
+String compactAmount(int minor, String currency) {
+  final sign = minor > 0 ? '+' : (minor < 0 ? '−' : '');
+  final abs = minor.abs();
+  final en = L10n.en;
+  if (currency == 'USD') {
+    if (abs >= 99995000) return '$sign\$${_oneDecimal(abs, 100000000, separator: '.')}M';
+    if (abs >= 99950) return '$sign\$${_oneDecimal(abs, 100000, separator: '.')}K';
+    return '$sign\$${(abs + 50) ~/ 100}';
+  }
+  if (abs >= 999500000) return '$sign${_oneDecimal(abs, 1000000000)}${en ? 'B' : ' tỷ'}';
+  if (abs >= 999500) return '$sign${_oneDecimal(abs, 1000000)}${en ? 'M' : 'tr'}';
+  if (abs >= 1000) return '$sign${(abs + 500) ~/ 1000}${en ? 'K' : 'k'}';
+  return '$sign$abs';
+}

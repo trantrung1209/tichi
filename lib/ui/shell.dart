@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../app/strings.dart';
 
 import 'add_transaction_screen.dart';
+import 'glass_tab_bar.dart';
 import 'budgets_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
@@ -26,18 +27,20 @@ class _HomeShellState extends State<HomeShell>
   int _index = 0;
   DateTime? _lastBack;
 
-  /// Hiệu ứng chuyển tab: tab mới hiện dần và trượt lên rất nhẹ.
+  /// Hiệu ứng chuyển tab: tab mới hiện dần, trượt lên và phóng nhẹ từ 98,5%.
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 340),
     value: 1,
   );
   late final Animation<double> _opacity =
-      CurvedAnimation(parent: _fade, curve: Curves.easeOut);
+      CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
   late final Animation<Offset> _slide = Tween(
-    begin: const Offset(0, 0.015),
+    begin: const Offset(0, 0.012),
     end: Offset.zero,
-  ).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic));
+  ).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuart));
+  late final Animation<double> _scale = Tween(begin: 0.985, end: 1.0)
+      .animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuart));
 
   @override
   void dispose() {
@@ -84,10 +87,14 @@ class _HomeShellState extends State<HomeShell>
         if (!didPop) _handleBack();
       },
       child: Scaffold(
+      // Nội dung kéo dài xuống dưới thanh tab để lớp kính có thứ để làm mờ.
+      extendBody: true,
       body: FadeTransition(
         opacity: _opacity,
         child: SlideTransition(
           position: _slide,
+          child: ScaleTransition(
+          scale: _scale,
           child: IndexedStack(
             index: _index,
             children: [
@@ -97,6 +104,7 @@ class _HomeShellState extends State<HomeShell>
               const SavingsScreen(),
               const MoreScreen(),
             ],
+          ),
           ),
         ),
       ),
@@ -111,28 +119,30 @@ class _HomeShellState extends State<HomeShell>
               child: const Icon(Icons.add, size: 28),
             )
           : null,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: GlassTabBar(
         selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: [
-          NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
+        onSelected: _select,
+        tabs: [
+          GlassTab(
+              icon: Icons.home_outlined,
+              selectedIcon: Icons.home_rounded,
               label: tr('Trang chủ', 'Home')),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long),
-              label: tr('Giao dịch', 'Transactions')),
-          NavigationDestination(
-              icon: Icon(Icons.pie_chart_outline),
-              selectedIcon: Icon(Icons.pie_chart),
+          GlassTab(
+              icon: Icons.receipt_long_outlined,
+              selectedIcon: Icons.receipt_long,
+              label: tr('Giao dịch', 'Activity')),
+          GlassTab(
+              icon: Icons.pie_chart_outline,
+              selectedIcon: Icons.pie_chart,
               label: tr('Ngân sách', 'Budgets')),
-          NavigationDestination(
-              icon: Icon(Icons.savings_outlined),
-              selectedIcon: Icon(Icons.savings),
+          GlassTab(
+              icon: Icons.savings_outlined,
+              selectedIcon: Icons.savings,
               label: tr('Tiết kiệm', 'Savings')),
-          NavigationDestination(
-              icon: Icon(Icons.more_horiz), label: tr('Thêm', 'More')),
+          GlassTab(
+              icon: Icons.more_horiz,
+              selectedIcon: Icons.more_horiz,
+              label: tr('Thêm', 'More')),
         ],
       ),
     ),

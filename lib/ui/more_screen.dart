@@ -8,6 +8,7 @@ import '../app/strings.dart';
 import '../app/theme.dart';
 import '../core/finance/money.dart';
 import 'about_screen.dart';
+import 'avatar.dart';
 import 'backup_screen.dart';
 import 'brand.dart';
 import 'categories_screen.dart';
@@ -239,6 +240,7 @@ class MoreScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _ProfileCard(
             name: store.userName,
+            avatarId: store.avatar,
             onEdit: () => showEditNameDialog(context),
           ),
           const SizedBox(height: 16),
@@ -491,15 +493,16 @@ class MoreScreen extends StatelessWidget {
 
 /// Hồ sơ: chữ cái đầu, tên gọi và nút sửa tên.
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.name, required this.onEdit});
+  const _ProfileCard(
+      {required this.name, required this.avatarId, required this.onEdit});
 
   final String? name;
+  final String? avatarId;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final display = name ?? tr('Bạn', 'You');
-    final initial = display.characters.first.toUpperCase();
     return Card(
       key: const Key('profile-card'),
       child: InkWell(
@@ -509,19 +512,27 @@ class _ProfileCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: TichiColors.brand,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(initial,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
+              // Chạm ảnh để đổi avatar; huy hiệu bút nhỏ gợi ý là đổi được.
+              GestureDetector(
+                key: const Key('profile-avatar'),
+                onTap: () => showAvatarPicker(context),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  UserAvatar(name: name, avatarId: avatarId, size: 56),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: TichiColors.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: TichiColors.line),
+                      ),
+                      child: Icon(Icons.photo_camera_outlined,
+                          size: 13, color: TichiColors.primary),
+                    ),
+                  ),
+                ]),
               ),
               const SizedBox(width: 14),
               Expanded(

@@ -101,6 +101,15 @@ class AppStore extends ChangeNotifier {
   static const maxNameLength = 30;
 
   /// Tên gọi người dùng đã xác nhận, null nếu chưa có.
+  /// Mã avatar con vật đã chọn (xem avatarIds), null = dùng chữ cái đầu.
+  String? get avatar {
+    final id = core.getSetting('user_avatar');
+    return (id == null || id.isEmpty) ? null : id;
+  }
+
+  void setAvatar(String? id) =>
+      _write(() => core.setSetting('user_avatar', id ?? ''));
+
   String? get userName {
     final value = core.getSetting('user_name')?.trim();
     return (value == null || value.isEmpty) ? null : value;
@@ -504,6 +513,26 @@ class AppStore extends ChangeNotifier {
           goal == null ? null : savings.suggestion(goal.goalId, dateKey(now)),
       recent: core.transactions(limit: 5),
     );
+  }
+
+  /// Tổng thu trừ chi của từng ngày trong tháng, quy về loại tiền hiển thị.
+  /// Chuyển ví và góp tiết kiệm không tính. Ngày không có thu chi thì không
+  /// có trong kết quả.
+  Map<int, int> dailyNet(int year, int month) {
+    final base = baseCurrency;
+    final rate = usdVndRate;
+    final prefix = '${year.toString().padLeft(4, '0')}-'
+        '${month.toString().padLeft(2, '0')}';
+    final result = <int, int>{};
+    for (final tx in core.transactions(monthPrefix: prefix)) {
+      if (tx.type == 'TRANSFER') continue;
+      final value =
+          convertMinor(tx.amountMinor, tx.currency, base, usdVndRate: rate);
+      if (value == null) continue;
+      final day = int.parse(tx.date.substring(8, 10));
+      result[day] = (result[day] ?? 0) + (tx.type == 'INCOME' ? value : -value);
+    }
+    return result;
   }
 
   /// Thu và chi của một tháng, quy về loại tiền hiển thị.

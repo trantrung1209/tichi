@@ -176,4 +176,21 @@ void main() {
       }
     });
   });
+
+  group('Số rút gọn cho lịch', () {
+    test('tiền Việt', () {
+      expect(compactAmount(0, 'VND'), '0');
+      expect(compactAmount(500, 'VND'), '+500');
+      expect(compactAmount(-85000, 'VND'), '−85k');
+      expect(compactAmount(380000, 'VND'), '+380k');
+      expect(compactAmount(999600, 'VND'), '+1tr');
+      expect(compactAmount(1250000, 'VND'), '+1,3tr');
+      expect(compactAmount(-35000000, 'VND'), '−35tr');
+      expect(compactAmount(2500000000, 'VND'), '+2,5 tỷ');
+    });
+    test('đô la (cent)', () {
+      expect(compactAmount(12345, 'USD'), '+\$123');
+      expect(compactAmount(-250000, 'USD'), '−\$2.5K');
+    });
+  });
 }
