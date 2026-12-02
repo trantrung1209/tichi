@@ -26,6 +26,8 @@ class MonthCalendar extends StatelessWidget {
     final store = StoreScope.of(context);
     final currency = store.baseCurrency;
     final net = store.dailyNet(now.year, now.month);
+    final gifts =
+        now.month == 12 ? store.xmasOpenedDays : const <int>{};
     final first = DateTime(now.year, now.month, 1);
     final days = DateTime(now.year, now.month + 1, 0).day;
     final lead = first.weekday - 1; // Ô trống trước ngày 1 (tuần bắt đầu thứ Hai).
@@ -72,6 +74,7 @@ class MonthCalendar extends StatelessWidget {
                       net: net[day],
                       currency: currency,
                       isToday: day == now.day,
+                      gift: gifts.contains(day),
                       isFuture: day > now.day,
                       onTap: net[day] == null
                           ? null
@@ -155,7 +158,11 @@ class _DayCell extends StatelessWidget {
     required this.isToday,
     required this.isFuture,
     required this.onTap,
+    this.gift = false,
   });
+
+  /// Ngày đã mở hộp quà của thử thách Noel.
+  final bool gift;
 
   final int day;
   final int? net;
@@ -175,7 +182,8 @@ class _DayCell extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
+      child: Stack(children: [
+        Container(
         key: Key('day-$day'),
         height: 52,
         margin: const EdgeInsets.all(1.5),
@@ -231,6 +239,14 @@ class _DayCell extends StatelessWidget {
           ],
         ),
       ),
+        if (gift)
+          const Positioned(
+            top: 2,
+            right: 3,
+            child: Icon(Icons.card_giftcard_rounded,
+                size: 11, color: Color(0xFFD7263D)),
+          ),
+      ]),
     );
   }
 }

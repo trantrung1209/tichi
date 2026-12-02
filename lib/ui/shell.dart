@@ -30,17 +30,17 @@ class _HomeShellState extends State<HomeShell>
   /// Hiệu ứng chuyển tab: tab mới hiện dần, trượt lên và phóng nhẹ từ 98,5%.
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
+    duration: const Duration(milliseconds: 380),
     value: 1,
   );
   late final Animation<double> _opacity =
-      CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
+      CurvedAnimation(parent: _fade, curve: Curves.easeOutQuint);
   late final Animation<Offset> _slide = Tween(
-    begin: const Offset(0, 0.012),
+    begin: const Offset(0, 0.02),
     end: Offset.zero,
-  ).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuart));
-  late final Animation<double> _scale = Tween(begin: 0.985, end: 1.0)
-      .animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuart));
+  ).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuint));
+  late final Animation<double> _scale = Tween(begin: 0.99, end: 1.0)
+      .animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutQuint));
 
   @override
   void dispose() {

@@ -22,10 +22,10 @@ import 'ui/splash.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Giấy phép của phông Be Vietnam Pro, hiện trong mục giấy phép của app.
+  // Giấy phép của phông Inter, hiện trong mục giấy phép của app.
   LicenseRegistry.addLicense(() async* {
-    final text = await rootBundle.loadString('assets/fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Be Vietnam Pro'], text);
+    final text = await rootBundle.loadString('assets/fonts/Inter-LICENSE.txt');
+    yield LicenseEntryWithLineBreaks(['Inter'], text);
   });
   runApp(const TichiBoot());
 }
@@ -159,6 +159,14 @@ class _TichiAppState extends State<TichiApp> with WidgetsBindingObserver {
 
   @override
   void didChangePlatformBrightness() => _update();
+
+  /// Quay lại app thì đặt lại các lần nhắc theo số liệu và ngày mới nhất.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.store.syncReminder());
+    }
+  }
 
   @override
   void didChangeLocales(List<Locale>? locales) => _update();

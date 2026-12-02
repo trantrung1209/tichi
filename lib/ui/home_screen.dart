@@ -11,6 +11,8 @@ import '../core/finance/money.dart';
 import 'add_transaction_screen.dart';
 import 'avatar.dart';
 import 'month_calendar.dart';
+import 'seasonal_cards.dart';
+import 'snowfall.dart';
 import 'backup_screen.dart';
 import 'goal_detail_screen.dart';
 import 'icons.dart';
@@ -29,7 +31,11 @@ class HomeScreen extends StatelessWidget {
     final summary = store.homeSummary(now);
     final base = summary.baseCurrency;
 
-    return SafeArea(
+    final seasonal = seasonalCards(context, store);
+    // Tuyết nằm dưới các thẻ nên chỉ hiện ở khoảng trống giữa chúng.
+    return Stack(children: [
+      const Positioned.fill(child: SnowLayer()),
+      SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
         children: [
@@ -48,6 +54,7 @@ class HomeScreen extends StatelessWidget {
             _RateBanner(onTap: () => showRateDialog(context)),
             const SizedBox(height: 12),
           ],
+          ...seasonal,
           _AssetCard(summary: summary),
           const SizedBox(height: 12),
           Row(
@@ -106,7 +113,8 @@ class HomeScreen extends StatelessWidget {
             ]),
         ],
       ),
-    );
+    ),
+    ]);
   }
 }
 
@@ -138,8 +146,9 @@ class _AssetCard extends StatelessWidget {
             currency: base,
             textKey: const Key('total-assets'),
             style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
+                fontFamily: 'InterDisplay',
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
                 color: Colors.white,
                 fontFeatures: [FontFeature.tabularFigures()]),

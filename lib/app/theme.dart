@@ -83,7 +83,7 @@ ThemeData _build(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
-    fontFamily: 'BeVietnamPro',
+    fontFamily: 'Inter',
     colorScheme: scheme,
     scaffoldBackgroundColor: TichiColors.background,
     canvasColor: TichiColors.background,
@@ -143,10 +143,12 @@ ThemeData _build(Brightness brightness) {
 
 /// Kiểu chữ dùng nhiều lần. Là getter để đổi màu theo giao diện sáng/tối.
 class TichiText {
+  /// Tiêu đề trang: Inter Display, nét chặt hơn ở cỡ lớn.
   static TextStyle get pageTitle => TextStyle(
-      fontSize: 24,
+      fontFamily: 'InterDisplay',
+      fontSize: 26,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.3,
+      letterSpacing: -0.4,
       color: TichiColors.ink);
   static TextStyle get section => TextStyle(
       fontSize: 15, fontWeight: FontWeight.w600, color: TichiColors.ink);

@@ -576,7 +576,8 @@ class _AmountDisplay extends StatelessWidget {
                 amount,
                 key: const Key('amount-display'),
                 style: TextStyle(
-                    fontSize: 44,
+                    fontFamily: 'InterDisplay',
+                    fontSize: 46,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -1,
                     color: TichiColors.ink,

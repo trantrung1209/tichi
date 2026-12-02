@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.0+7
+version: 1.5.0+8
 
 environment:
   sdk: ^3.13.5
@@ -67,22 +67,34 @@ flutter:
   uses-material-design: true
 
   # Phông Be Vietnam Pro đóng gói trong app (không tải qua Internet).
-  # Chạy tool/get_fonts.sh một lần để tải các file phông về assets/fonts.
+  # Phông Inter (SIL OFL 1.1): gọn, đủ dấu tiếng Việt, chữ số đều nhau.
+  # Inter Display dùng cho chữ lớn (tiêu đề, số tiền lớn).
   assets:
-    - assets/fonts/OFL.txt
+    - assets/fonts/Inter-LICENSE.txt
     - assets/avatars/
+    - assets/avatars/xmas/
 
   fonts:
-    - family: BeVietnamPro
+    - family: Inter
       fonts:
-        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+        - asset: assets/fonts/Inter-Regular.otf
           weight: 400
-        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+        - asset: assets/fonts/Inter-Medium.otf
           weight: 500
-        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+        - asset: assets/fonts/Inter-SemiBold.otf
           weight: 600
-        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+        - asset: assets/fonts/Inter-Bold.otf
           weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.otf
+          weight: 800
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/InterDisplay-Bold.otf
+          weight: 700
+        - asset: assets/fonts/InterDisplay-ExtraBold.otf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

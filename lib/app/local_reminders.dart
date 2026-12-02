@@ -62,6 +62,45 @@ DateTime nextReminderTime({
   }
 }
 
+/// [count] lần nhắc sắp tới, lần đầu là [nextReminderTime]. Dùng để đặt từng
+/// thông báo một lần thay vì một thông báo lặp: thông báo lặp trên Android và
+/// iOS luôn bắt đầu từ giờ khớp gần nhất, nên "bỏ qua hôm nay" bị mất.
+List<DateTime> upcomingReminderTimes({
+  required DateTime now,
+  required ReminderRepeat repeat,
+  required int hour,
+  required int minute,
+  int weekday = 7,
+  int monthDay = 1,
+  bool skipCurrentPeriod = false,
+  required int count,
+}) {
+  final first = nextReminderTime(
+      now: now,
+      repeat: repeat,
+      hour: hour,
+      minute: minute,
+      weekday: weekday,
+      monthDay: monthDay,
+      skipCurrentPeriod: skipCurrentPeriod);
+  return [
+    for (var i = 0; i < count; i++)
+      switch (repeat) {
+        ReminderRepeat.daily =>
+          DateTime(first.year, first.month, first.day + i, hour, minute),
+        ReminderRepeat.weekly =>
+          DateTime(first.year, first.month, first.day + 7 * i, hour, minute),
+        ReminderRepeat.monthly =>
+          DateTime(first.year, first.month + i, monthDay, hour, minute),
+      },
+  ];
+}
+
+/// Mã thông báo: nhắc tiết kiệm 1010–1019, nhắc chi tiêu 1020–1029.
+const int _savingsBase = 1010;
+const int _expenseBase = 1020;
+const int _slots = 7;
+
 class LocalReminders implements Reminders {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -112,6 +151,40 @@ class LocalReminders implements Reminders {
     return true;
   }
 
+  /// Xóa các thông báo trong một dải mã, gồm cả thông báo lặp của bản cũ.
+  Future<void> _clear(int base, int legacyId) async {
+    await _plugin.cancel(id: legacyId);
+    for (var i = 0; i < _slots + 3; i++) {
+      await _plugin.cancel(id: base + i);
+    }
+  }
+
+  Future<void> _scheduleAll({
+    required int base,
+    required List<DateTime> times,
+    required String title,
+    required String body,
+    required String payload,
+    required AndroidNotificationDetails android,
+  }) async {
+    final now = DateTime.now();
+    for (var i = 0; i < times.length; i++) {
+      if (!times[i].isAfter(now)) continue;
+      await _plugin.zonedSchedule(
+        id: base + i,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.from(times[i], tz.UTC),
+        notificationDetails: NotificationDetails(
+          android: android,
+          iOS: const DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: payload,
+      );
+    }
+  }
+
   @override
   Future<void> scheduleSavings({
     required ReminderRepeat repeat,
@@ -123,41 +196,36 @@ class LocalReminders implements Reminders {
     required String title,
     required String body,
   }) async {
-    await _plugin.cancel(id: _reminderId);
-    final next = nextReminderTime(
-        now: DateTime.now(),
-        repeat: repeat,
-        hour: hour,
-        minute: minute,
-        weekday: weekday,
-        monthDay: monthDay,
-        skipCurrentPeriod: skipCurrentPeriod);
-    await _plugin.zonedSchedule(
-      id: _reminderId,
+    await _clear(_savingsBase, _reminderId);
+    await _scheduleAll(
+      base: _savingsBase,
+      times: upcomingReminderTimes(
+          now: DateTime.now(),
+          repeat: repeat,
+          hour: hour,
+          minute: minute,
+          weekday: weekday,
+          monthDay: monthDay,
+          skipCurrentPeriod: skipCurrentPeriod,
+          count: switch (repeat) {
+            ReminderRepeat.daily => _slots,
+            ReminderRepeat.weekly => 4,
+            ReminderRepeat.monthly => 3,
+          }),
       title: title,
       body: body,
-      scheduledDate: tz.TZDateTime.from(next, tz.UTC),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'savings_reminder',
-          tr('Nhắc tiết kiệm', 'Savings reminder'),
-          channelDescription: tr('Nhắc tiết kiệm theo lịch bạn chọn',
-              'Savings reminder on the schedule you choose'),
-        ),
-        iOS: const DarwinNotificationDetails(),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: switch (repeat) {
-        ReminderRepeat.daily => DateTimeComponents.time,
-        ReminderRepeat.weekly => DateTimeComponents.dayOfWeekAndTime,
-        ReminderRepeat.monthly => DateTimeComponents.dayOfMonthAndTime,
-      },
       payload: savingsReminderPayload,
+      android: AndroidNotificationDetails(
+        'savings_reminder',
+        tr('Nhắc tiết kiệm', 'Savings reminder'),
+        channelDescription: tr('Nhắc tiết kiệm theo lịch bạn chọn',
+            'Savings reminder on the schedule you choose'),
+      ),
     );
   }
 
   @override
-  Future<void> cancel() => _plugin.cancel(id: _reminderId);
+  Future<void> cancel() => _clear(_savingsBase, _reminderId);
 
   @override
   Future<void> scheduleExpenseCheck({
@@ -167,34 +235,29 @@ class LocalReminders implements Reminders {
     required String title,
     required String body,
   }) async {
-    await _plugin.cancel(id: _expenseReminderId);
-    final next = nextReminderTime(
-        now: DateTime.now(),
-        repeat: ReminderRepeat.daily,
-        hour: hour,
-        minute: minute,
-        skipToday: skipToday);
-    await _plugin.zonedSchedule(
-      id: _expenseReminderId,
+    await _clear(_expenseBase, _expenseReminderId);
+    await _scheduleAll(
+      base: _expenseBase,
+      times: upcomingReminderTimes(
+          now: DateTime.now(),
+          repeat: ReminderRepeat.daily,
+          hour: hour,
+          minute: minute,
+          skipCurrentPeriod: skipToday,
+          count: _slots),
       title: title,
       body: body,
-      scheduledDate: tz.TZDateTime.from(next, tz.UTC),
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'expense_reminder',
-          tr('Nhắc ghi chi tiêu', 'Expense reminder'),
-          channelDescription: tr(
-              'Nhắc lúc tối khi cả ngày chưa ghi khoản chi nào',
-              'Evening reminder when no expense was logged today'),
-        ),
-        iOS: const DarwinNotificationDetails(),
-      ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
       payload: expenseReminderPayload,
+      android: AndroidNotificationDetails(
+        'expense_reminder',
+        tr('Nhắc ghi chi tiêu', 'Expense reminder'),
+        channelDescription: tr(
+            'Nhắc lúc tối khi cả ngày chưa ghi khoản chi nào',
+            'Evening reminder when no expense was logged today'),
+      ),
     );
   }
 
   @override
-  Future<void> cancelExpenseCheck() => _plugin.cancel(id: _expenseReminderId);
+  Future<void> cancelExpenseCheck() => _clear(_expenseBase, _expenseReminderId);
 }

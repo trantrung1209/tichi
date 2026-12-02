@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/seasonal.dart';
 import '../app/store.dart';
 import '../app/theme.dart';
 import '../core/l10n.dart';
@@ -24,7 +25,10 @@ const List<String> avatarIds = [
   'penguin',
 ];
 
-String avatarAsset(String id) => 'assets/avatars/$id.png';
+/// Ảnh avatar; trong mùa Noel dùng bản đội mũ.
+String avatarAsset(String id) => Seasonal.decorations
+    ? 'assets/avatars/xmas/$id.png'
+    : 'assets/avatars/$id.png';
 
 /// Avatar tròn của người dùng: hình con vật đã chọn, nếu chưa chọn thì chữ cái
 /// đầu của tên trên nền xanh.

@@ -1,6 +1,6 @@
-/// Thanh tab nổi dạng kính: làm mờ nền phía sau, viền sáng mảnh, viên chọn
-/// trượt như giọt nước (mép đi trước chạy nhanh, mép sau theo chậm hơn nên
-/// viên giãn ra rồi co lại).
+/// Thanh tab nổi dạng kính. Tab đang chọn là một viên nền nhạt (không viền)
+/// nở rộng ra và chữ chú thích trượt ra cạnh biểu tượng; các tab khác chỉ
+/// còn biểu tượng. Mọi chuyển động dùng cùng một nhịp nên trông liền mạch.
 library;
 
 import 'dart:ui' show ImageFilter;
@@ -21,7 +21,11 @@ class GlassTab {
   final String label;
 }
 
-class GlassTabBar extends StatefulWidget {
+/// Nhịp chuyển động chung của thanh tab: nhanh lúc đầu, chậm dần, không nảy.
+const Duration _duration = Duration(milliseconds: 420);
+const Curve _curve = Curves.easeOutQuint;
+
+class GlassTabBar extends StatelessWidget {
   const GlassTabBar({
     super.key,
     required this.tabs,
@@ -33,54 +37,55 @@ class GlassTabBar extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const double height = 66;
+  static const double height = 64;
+  static const double _inset = 6;
 
-  @override
-  State<GlassTabBar> createState() => _GlassTabBarState();
-}
+  static TextStyle get _labelStyle => TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+        color: TichiColors.primary,
+      );
 
-class _GlassTabBarState extends State<GlassTabBar> {
-  late int _previous = widget.selectedIndex;
-
-  @override
-  void didUpdateWidget(GlassTabBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedIndex != widget.selectedIndex) {
-      _previous = oldWidget.selectedIndex;
-    }
+  /// Bề rộng viên tab đang chọn: vừa biểu tượng và chữ, tối đa 42% thanh.
+  double _selectedWidth(double total, String label) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _labelStyle),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final wanted = 24 + 6 + painter.width + 30;
+    return wanted.clamp(total / tabs.length, total * 0.42);
   }
 
   @override
   Widget build(BuildContext context) {
     final dark = TichiColors.dark;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final count = widget.tabs.length;
-    final index = widget.selectedIndex;
-    final movingRight = index >= _previous;
-    const lead = Duration(milliseconds: 260);
-    const trail = Duration(milliseconds: 440);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottom > 0 ? bottom : 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(33),
+          borderRadius: BorderRadius.circular(height / 2),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              blurRadius: 28,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(33),
+          borderRadius: BorderRadius.circular(height / 2),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: Container(
-              height: GlassTabBar.height,
+              height: height,
+              padding: const EdgeInsets.all(_inset),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(33),
+                borderRadius: BorderRadius.circular(height / 2),
                 // Lớp kính: trong mờ, sáng hơn ở mép trên như có ánh đèn.
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -91,8 +96,8 @@ class _GlassTabBarState extends State<GlassTabBar> {
                           Colors.white.withValues(alpha: 0.06),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.86),
-                          Colors.white.withValues(alpha: 0.62),
+                          Colors.white.withValues(alpha: 0.88),
+                          Colors.white.withValues(alpha: 0.64),
                         ],
                 ),
                 border: Border.all(
@@ -100,49 +105,20 @@ class _GlassTabBarState extends State<GlassTabBar> {
                 ),
               ),
               child: LayoutBuilder(builder: (context, box) {
-                final slot = box.maxWidth / count;
-                final left = slot * index + 6;
-                final right = box.maxWidth - slot * (index + 1) + 6;
-                return Stack(children: [
-                  // Viên chọn: mép phía trước tới trước, mép sau theo sau.
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(end: left),
-                    duration: movingRight ? trail : lead,
-                    curve: Curves.easeOutBack,
-                    builder: (context, l, _) => TweenAnimationBuilder<double>(
-                      tween: Tween(end: right),
-                      duration: movingRight ? lead : trail,
-                      curve: Curves.easeOutBack,
-                      builder: (context, r, _) => Positioned(
-                        left: l,
-                        right: r,
-                        top: 6,
-                        bottom: 6,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(27),
-                            color: TichiColors.primarySoft
-                                .withValues(alpha: dark ? 0.85 : 0.9),
-                            border: Border.all(
-                              color: Colors.white
-                                  .withValues(alpha: dark ? 0.10 : 0.8),
-                            ),
-                          ),
-                        ),
-                      ),
+                final total = box.maxWidth;
+                final selected =
+                    _selectedWidth(total, tabs[selectedIndex].label);
+                final other = (total - selected) / (tabs.length - 1);
+                return Row(children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    _TabButton(
+                      key: Key('tab-$i'),
+                      tab: tabs[i],
+                      selected: i == selectedIndex,
+                      width: i == selectedIndex ? selected : other,
+                      labelStyle: _labelStyle,
+                      onTap: () => onSelected(i),
                     ),
-                  ),
-                  Row(children: [
-                    for (var i = 0; i < count; i++)
-                      Expanded(
-                        child: _TabButton(
-                          key: Key('tab-$i'),
-                          tab: widget.tabs[i],
-                          selected: i == index,
-                          onTap: () => widget.onSelected(i),
-                        ),
-                      ),
-                  ]),
                 ]);
               }),
             ),
@@ -158,11 +134,15 @@ class _TabButton extends StatelessWidget {
     super.key,
     required this.tab,
     required this.selected,
+    required this.width,
+    required this.labelStyle,
     required this.onTap,
   });
 
   final GlassTab tab;
   final bool selected;
+  final double width;
+  final TextStyle labelStyle;
   final VoidCallback onTap;
 
   @override
@@ -176,34 +156,70 @@ class _TabButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedScale(
-              scale: selected ? 1.12 : 1,
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutBack,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: Icon(selected ? tab.selectedIcon : tab.icon,
-                    key: ValueKey(selected), size: 24, color: color),
-              ),
+        child: AnimatedContainer(
+          duration: _duration,
+          curve: _curve,
+          width: width,
+          height: double.infinity,
+          // Viên tab đang chọn: chỉ một lớp nền nhạt, không viền.
+          decoration: BoxDecoration(
+            color: selected
+                ? TichiColors.primarySoft
+                    .withValues(alpha: TichiColors.dark ? 0.9 : 0.95)
+                : TichiColors.primarySoft.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                        scale: Tween(begin: 0.85, end: 1.0).animate(animation),
+                        child: child),
+                  ),
+                  child: Icon(selected ? tab.selectedIcon : tab.icon,
+                      key: ValueKey(selected), size: 23, color: color),
+                ),
+                // Chữ chú thích: trượt ra khi được chọn, thu lại khi bỏ chọn.
+                Flexible(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: selected ? 1 : 0),
+                    duration: _duration,
+                    curve: _curve,
+                    builder: (context, t, child) => ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: t,
+                        child: Opacity(
+                          opacity: t,
+                          child: Transform.translate(
+                            offset: Offset(-8 * (1 - t), 0),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        tab.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: labelStyle,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontFamily: 'BeVietnamPro',
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
-              ),
-              child: Text(tab.label,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
+          ),
         ),
       ),
     );

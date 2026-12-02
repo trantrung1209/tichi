@@ -384,6 +384,20 @@ class MoreScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          Card(
+            child: SwitchListTile(
+              key: const Key('festive-switch'),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              title: Text(tr('Trang trí mùa lễ', 'Holiday decorations')),
+              subtitle: Text(tr('Tuyết rơi và mũ Noel từ 1 tới 26/12',
+                  'Snow and Santa hats from Dec 1 to 26')),
+              value: store.festiveEnabled,
+              onChanged: (value) =>
+                  StoreScope.read(context).setFestive(value),
+            ),
+          ),
           const SizedBox(height: 16),
           FieldLabel(TichiStrings.languageTitle),
           Card(

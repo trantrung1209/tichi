@@ -12,6 +12,7 @@ import '../core/finance/finance_core.dart';
 import '../core/finance/money.dart';
 import '../core/savings/savings_center.dart';
 import 'reminders.dart';
+import 'seasonal.dart';
 import '../core/l10n.dart';
 
 class HomeSummary {
@@ -42,6 +43,33 @@ class HomeSummary {
   final List<TransactionView> recent;
 }
 
+/// Số liệu cho thẻ "Tichi năm nay của bạn".
+class YearReview {
+  const YearReview({
+    required this.year,
+    required this.currency,
+    required this.incomeMinor,
+    required this.expenseMinor,
+    required this.savedMinor,
+    required this.transactionCount,
+    required this.daysLogged,
+    required this.longestSavingStreak,
+    required this.topCategory,
+    required this.topCategoryMinor,
+  });
+
+  final int year;
+  final String currency;
+  final int incomeMinor;
+  final int expenseMinor;
+  final int savedMinor;
+  final int transactionCount;
+  final int daysLogged;
+  final int longestSavingStreak;
+  final String? topCategory;
+  final int topCategoryMinor;
+}
+
 class MonthTotals {
   const MonthTotals(this.incomeMinor, this.expenseMinor, this.missingRate);
 
@@ -60,6 +88,7 @@ class AppStore extends ChangeNotifier {
   /// Bản 1.3 đổi giờ nhắc ghi chi tiêu mặc định từ 21:00 sang 20:00. Người
   /// dùng cũ vẫn để giờ mặc định thì chuyển theo, một lần duy nhất.
   void _migrateSettings() {
+    Seasonal.userEnabled = core.getSetting('festive') != '0';
     if (core.getSetting('expense_time_migrated') != null) return;
     if (core.getSetting('expense_reminder_time') == '21:00') {
       core.setSetting('expense_reminder_time', '20:00');
@@ -533,6 +562,213 @@ class AppStore extends ChangeNotifier {
       result[day] = (result[day] ?? 0) + (tx.type == 'INCOME' ? value : -value);
     }
     return result;
+  }
+
+  // ---------------------------------------------------------- Mùa lễ
+
+  /// Trang trí Noel (tuyết, mũ) có đang được người dùng cho phép.
+  bool get festiveEnabled => core.getSetting('festive') != '0';
+
+  void setFestive(bool enabled) => _write(() {
+        core.setSetting('festive', enabled ? '1' : '0');
+        Seasonal.userEnabled = enabled;
+      });
+
+  String _xmasKey(String name) => 'xmas${Seasonal.now.year}_$name';
+
+  /// Các mức của thử thách: ngày thứ n để dành n × mức.
+  List<int> get xmasSteps =>
+      baseCurrency == 'USD' ? const [100, 200, 500] : const [1000, 2000, 5000];
+
+  /// Mục tiêu của thử thách năm nay, null nếu chưa tham gia (hoặc đã xóa).
+  GoalProgress? get xmasGoal {
+    final id = core.getSetting(_xmasKey('goal'));
+    if (id == null || id.isEmpty) return null;
+    for (final goal in savings.goals()) {
+      if (goal.goalId == id) return goal;
+    }
+    return null;
+  }
+
+  int get xmasStep =>
+      int.tryParse(core.getSetting(_xmasKey('step')) ?? '') ?? xmasSteps.first;
+
+  /// Những ngày (1–25) đã mở hộp quà.
+  Set<int> get xmasOpenedDays {
+    final raw = core.getSetting(_xmasKey('days')) ?? '';
+    return {
+      for (final part in raw.split(','))
+        if (int.tryParse(part) != null) int.parse(part),
+    };
+  }
+
+  /// Ví tiết kiệm cùng loại tiền hiển thị; chưa có thì tạo.
+  String _savingsWalletFor(String currency) {
+    for (final wallet in savingsWallets()) {
+      if (wallet.currencyCode == currency) return wallet.id;
+    }
+    return core.createWallet(
+        name: tr('Ví tiết kiệm', 'Savings'),
+        type: 'SAVINGS',
+        currencyCode: currency);
+  }
+
+  /// Tham gia thử thách 25 ngày với mức [step]: tạo mục tiêu "Quà Noel".
+  String joinXmasChallenge(int step) {
+    final year = Seasonal.now.year;
+    final currency = baseCurrency;
+    final id = createGoal(
+      name: tr('Quà Noel $year', 'Christmas gift $year'),
+      targetMinor: 325 * step,
+      savingsWalletId: _savingsWalletFor(currency),
+      startDate: dateKey(Seasonal.now),
+      targetDate: '$year-12-25',
+      priority: 1,
+      icon: 'gift',
+    );
+    _write(() {
+      core.setSetting(_xmasKey('goal'), id);
+      core.setSetting(_xmasKey('step'), '$step');
+      core.setSetting(_xmasKey('days'), '');
+    });
+    return id;
+  }
+
+  /// Ví chi tiêu nhiều tiền nhất cùng loại tiền, để góp cho thử thách.
+  WalletInfo? richestWallet(String currency) {
+    WalletInfo? best;
+    for (final wallet in spendingWallets()) {
+      if (wallet.currencyCode != currency) continue;
+      if (best == null || wallet.balanceMinor > best.balanceMinor) best = wallet;
+    }
+    return best;
+  }
+
+  /// Mở hộp quà ngày [day]: góp day × mức vào mục tiêu Noel.
+  void openXmasDay(int day, {required String fromWalletId}) {
+    final goal = xmasGoal;
+    if (goal == null) {
+      throw FinanceException('goal_not_found',
+          tr('Chưa tham gia thử thách.', 'You haven\'t joined the challenge.'));
+    }
+    final opened = xmasOpenedDays;
+    if (opened.contains(day)) return;
+    contribute(
+      requestId: newRequestId(),
+      goalId: goal.goalId,
+      fromWalletId: fromWalletId,
+      amountMinor: day * xmasStep,
+      date: dateKey(Seasonal.now),
+    );
+    _write(() => core.setSetting(
+        _xmasKey('days'), ([...opened, day]..sort()).join(',')));
+  }
+
+  /// Mục tiêu Quỹ Tết đã tạo cho cái Tết sắp tới, null nếu chưa có.
+  GoalProgress? get tetGoal {
+    final id = core.getSetting('tet${Seasonal.upcomingTetYear()}_goal');
+    if (id == null || id.isEmpty) return null;
+    for (final goal in savings.goals()) {
+      if (goal.goalId == id) return goal;
+    }
+    return null;
+  }
+
+  /// Có nên gợi ý tạo Quỹ Tết: từ 26/12 hoặc đã xong thử thách Noel, tới
+  /// trước Tết, và chưa tạo.
+  bool get suggestTetFund {
+    final now = Seasonal.now;
+    final tet = Seasonal.lunarNewYear[Seasonal.upcomingTetYear(now)];
+    if (tet == null || tetGoal != null) return false;
+    if (core.getSetting('tet${Seasonal.upcomingTetYear(now)}_dismissed') == '1') {
+      return false;
+    }
+    final afterXmas = (now.month == 12 && now.day >= 26) || now.month <= 2;
+    return afterXmas || xmasOpenedDays.length == 25;
+  }
+
+  void dismissTetFund() => _write(() => core.setSetting(
+      'tet${Seasonal.upcomingTetYear()}_dismissed', '1'));
+
+  /// Tạo mục tiêu Quỹ Tết, hạn là ngày trước mùng 1.
+  String createTetFund() {
+    final year = Seasonal.upcomingTetYear();
+    final tet = DateTime.parse(Seasonal.lunarNewYear[year]!);
+    final due = tet.subtract(const Duration(days: 1));
+    final currency = baseCurrency;
+    final id = createGoal(
+      name: tr('Quỹ Tết $year', 'Lunar New Year fund $year'),
+      targetMinor: currency == 'USD' ? 20000 : 5000000,
+      savingsWalletId: _savingsWalletFor(currency),
+      startDate: dateKey(Seasonal.now),
+      targetDate: dateKey(due),
+      priority: 1,
+      icon: 'family',
+    );
+    _write(() => core.setSetting('tet${year}_goal', id));
+    return id;
+  }
+
+  /// Tổng kết năm [year], quy về loại tiền hiển thị.
+  YearReview yearReview(int year) {
+    final base = baseCurrency;
+    final rate = usdVndRate;
+    var income = 0, expense = 0, saved = 0, count = 0;
+    final days = <String>{};
+    final savedDays = <String>{};
+    final byCategory = <String, int>{};
+    for (var m = 1; m <= 12; m++) {
+      final prefix = '$year-${m.toString().padLeft(2, '0')}';
+      for (final tx in core.transactions(monthPrefix: prefix)) {
+        final value =
+            convertMinor(tx.amountMinor, tx.currency, base, usdVndRate: rate);
+        if (value == null) continue;
+        count++;
+        days.add(tx.date);
+        if (tx.type == 'INCOME') income += value;
+        if (tx.type == 'EXPENSE') {
+          expense += value;
+          final name = tx.categoryName ?? tr('Khác', 'Other');
+          byCategory[name] = (byCategory[name] ?? 0) + value;
+        }
+        if (tx.type == 'TRANSFER' && tx.destinationIsSavings &&
+            !tx.sourceIsSavings) {
+          saved += value;
+          savedDays.add(tx.date);
+        }
+      }
+    }
+    // Chuỗi ngày góp tiết kiệm liên tiếp dài nhất.
+    final sorted = savedDays.map(DateTime.parse).toList()..sort();
+    var longest = 0, run = 0;
+    DateTime? previous;
+    for (final day in sorted) {
+      run = (previous != null && day.difference(previous).inDays == 1)
+          ? run + 1
+          : 1;
+      if (run > longest) longest = run;
+      previous = day;
+    }
+    String? topName;
+    var topAmount = 0;
+    byCategory.forEach((name, amount) {
+      if (amount > topAmount) {
+        topName = name;
+        topAmount = amount;
+      }
+    });
+    return YearReview(
+      year: year,
+      currency: base,
+      incomeMinor: income,
+      expenseMinor: expense,
+      savedMinor: saved,
+      transactionCount: count,
+      daysLogged: days.length,
+      longestSavingStreak: longest,
+      topCategory: topName,
+      topCategoryMinor: topAmount,
+    );
   }
 
   /// Thu và chi của một tháng, quy về loại tiền hiển thị.

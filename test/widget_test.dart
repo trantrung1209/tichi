@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tichi/app/seasonal.dart';
 import 'package:tichi/app/seed.dart';
 import 'package:tichi/app/store.dart';
 import 'package:tichi/app/theme.dart';
@@ -22,6 +23,13 @@ void main() {
       {void Function(AppStore store)? data, bool firstLaunch = false}) async {
     await tester.binding.setSurfaceSize(const Size(400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    // Cố định mùa lễ: ngày thường, không tuyết, để kết quả không đổi theo ngày chạy.
+    Seasonal.clock = () => DateTime(2026, 6, 15, 10);
+    Seasonal.decorationsOverride = false;
+    addTearDown(() {
+      Seasonal.clock = DateTime.now;
+      Seasonal.decorationsOverride = null;
+    });
     core = FinanceCore.inMemory();
     seedIfEmpty(core);
     // Máy chạy kiểm thử để tiếng Anh; các bài dưới đây kiểm tra chữ tiếng Việt.
@@ -42,8 +50,9 @@ void main() {
 
   /// Cuộn danh sách ở mục Thêm tới khi thấy [finder]: các dòng ở xa phía
   /// dưới chưa được dựng ra nếu chưa cuộn tới.
-  Future<void> scrollInMore(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(finder, 300,
+  Future<void> scrollInMore(WidgetTester tester, Finder finder,
+      {double delta = 300}) async {
+    await tester.scrollUntilVisible(finder, delta,
         scrollable: find
             .descendant(
                 of: find.byType(MoreScreen), matching: find.byType(Scrollable))
@@ -278,7 +287,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.language, 'en');
     expect(L10n.en, isTrue);
-    expect(find.text('Appearance', skipOffstage: false), findsOneWidget);
+    // Mục Giao diện nằm phía trên mục Ngôn ngữ: cuộn ngược lên.
+    await scrollInMore(tester, find.text('Appearance'), delta: -300);
+    expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Language', skipOffstage: false), findsOneWidget);
     await openTab(tester, Icons.home_outlined);
     expect(find.text('Hello, Trung 👋'), findsOneWidget);
@@ -289,7 +300,8 @@ void main() {
     await tester.tap(find.text('Tiếng Việt'));
     await tester.pumpAndSettle();
     expect(L10n.en, isFalse);
-    expect(find.text('Giao diện', skipOffstage: false), findsOneWidget);
+    await scrollInMore(tester, find.text('Giao diện'), delta: -300);
+    expect(find.text('Giao diện'), findsOneWidget);
   });
 
   testWidgets('cài mới trên máy tiếng Anh: ví, danh mục và chữ bằng tiếng Anh',
@@ -440,6 +452,51 @@ void main() {
     await tester.tap(find.byKey(const Key('avatar-initial')));
     await tester.pumpAndSettle();
     expect(store.avatar, isNull);
+  });
+
+  testWidgets('Noel: thẻ thử thách trên Trang chủ, tham gia, mở hộp quà hôm nay',
+      (tester) async {
+    await openApp(tester, data: (store) {
+      store.addIncome(
+          requestId: 'fund',
+          walletId: store.spendingWallets().first.id,
+          amountMinor: 1000000,
+          date: '2026-12-01');
+    });
+    Seasonal.clock = () => DateTime(2026, 12, 10, 9);
+    store.setFestive(true); // vẽ lại Trang chủ theo ngày mới
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('xmas-banner')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('xmas-step-2000')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('xmas-join')));
+    await tester.pumpAndSettle();
+    expect(store.xmasGoal, isNotNull);
+    expect(find.text('Đã mở 0/25 hộp'), findsOneWidget);
+    // Ngày 11 chưa tới: chạm không có gì xảy ra.
+    await tester.tap(find.byKey(const Key('gift-11')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mở hộp quà ngày 11?'), findsNothing);
+    await tester.tap(find.byKey(const Key('gift-10')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Để dành'));
+    await tester.pumpAndSettle();
+    expect(store.xmasOpenedDays, {10});
+    expect(store.xmasGoal!.savedMinor, 20000);
+    expect(find.text('Đã mở 1/25 hộp'), findsOneWidget);
+  });
+
+  testWidgets('tắt trang trí mùa lễ trong mục Thêm', (tester) async {
+    await openApp(tester);
+    expect(store.festiveEnabled, isTrue);
+    await openTab(tester, Icons.more_horiz);
+    await scrollInMore(tester, find.byKey(const Key('festive-switch')));
+    await tester.tap(find.byKey(const Key('festive-switch')));
+    await tester.pumpAndSettle();
+    expect(store.festiveEnabled, isFalse);
+    expect(Seasonal.userEnabled, isFalse);
+    store.setFestive(true);
   });
 
   testWidgets('các mục Ngân sách, Tiết kiệm, Thêm mở được với dữ liệu thật',
