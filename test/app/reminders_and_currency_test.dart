@@ -313,6 +313,34 @@ void main() {
     });
   });
 
+  group('Đổi ngôn ngữ thì tên mặc định đổi theo', () {
+    test('cài bằng tiếng Anh rồi đổi sang tiếng Việt và ngược lại', () {
+      final core = FinanceCore.inMemory();
+      seedIfEmpty(core, english: true, currency: 'VND');
+      final store = AppStore(core);
+      // Người dùng tự tạo một danh mục: không bị đổi tên.
+      core.createCategory(
+          name: 'Coffee', type: 'EXPENSE', icon: 'food', color: 'orange');
+      final renamed = store.categories('EXPENSE').first;
+      core.db.execute(
+          "UPDATE categories SET name = 'Phở' WHERE id = ?", [renamed.id]);
+
+      store.localizeDefaults(false);
+      final expense = [for (final c in store.categories('EXPENSE')) c.name];
+      expect(expense, containsAll(['Phở', 'Di chuyển', 'Hóa đơn', 'Coffee']));
+      expect(expense, isNot(contains('Transport')));
+      expect([for (final c in store.categories('INCOME')) c.name],
+          containsAll(['Lương', 'Thưởng', 'Khác']));
+      expect([for (final w in core.wallets()) w.name],
+          containsAll(['Tiền mặt', 'Ngân hàng', 'Ví tiết kiệm']));
+
+      store.localizeDefaults(true);
+      expect([for (final c in store.categories('EXPENSE')) c.name],
+          containsAll(['Phở', 'Transport', 'Bills', 'Coffee']));
+      expect(core.wallets().first.name, 'Cash');
+    });
+  });
+
   group('Sửa lỗi loại tiền khi máy để tiếng Anh', () {
     test('ví mặc định USD đổi sang VND được, rồi ghi giao dịch VND', () {
       final core = FinanceCore.inMemory();

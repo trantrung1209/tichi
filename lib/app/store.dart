@@ -13,6 +13,7 @@ import '../core/finance/money.dart';
 import '../core/savings/savings_center.dart';
 import 'reminders.dart';
 import 'seasonal.dart';
+import 'seed.dart';
 import '../core/l10n.dart';
 
 class HomeSummary {
@@ -68,6 +69,21 @@ class YearReview {
   final int longestSavingStreak;
   final String? topCategory;
   final int topCategoryMinor;
+}
+
+/// Một phần của biểu đồ tròn: một danh mục và tổng tiền của nó.
+class CategorySlice {
+  const CategorySlice({
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.amountMinor,
+  });
+
+  final String name;
+  final String? icon;
+  final String? color;
+  final int amountMinor;
 }
 
 class MonthTotals {
@@ -213,6 +229,12 @@ class AppStore extends ChangeNotifier {
       throw ArgumentError.value(value, 'value');
     }
     _write(() => core.setSetting('language', value));
+  }
+
+  /// Đổi tên ví và danh mục mặc định theo ngôn ngữ [english]. Chỉ báo vẽ lại
+  /// khi thật sự có tên thay đổi.
+  void localizeDefaults(bool english) {
+    if (localizeDefaultNames(core, english: english)) notifyListeners();
   }
 
   /// Có dùng tiếng Anh không. Theo máy: máy để tiếng Việt thì dùng tiếng
@@ -769,6 +791,33 @@ class AppStore extends ChangeNotifier {
       topCategory: topName,
       topCategoryMinor: topAmount,
     );
+  }
+
+  /// Thu hoặc chi ([type] là 'INCOME' / 'EXPENSE') của một tháng, gộp theo
+  /// danh mục, quy về loại tiền hiển thị, nhiều nhất đứng đầu. Chuyển ví và
+  /// góp tiết kiệm không tính.
+  List<CategorySlice> categoryBreakdown(int year, int month, String type) {
+    final base = baseCurrency;
+    final rate = usdVndRate;
+    final prefix = '${year.toString().padLeft(4, '0')}-'
+        '${month.toString().padLeft(2, '0')}';
+    final byKey = <String, CategorySlice>{};
+    for (final tx in core.transactions(monthPrefix: prefix)) {
+      if (tx.type != type) continue;
+      final value =
+          convertMinor(tx.amountMinor, tx.currency, base, usdVndRate: rate);
+      if (value == null) continue;
+      final key = tx.categoryId ?? '';
+      final old = byKey[key];
+      byKey[key] = CategorySlice(
+        name: tx.categoryName ?? tr('Khác', 'Other'),
+        icon: tx.categoryIcon,
+        color: tx.categoryColor,
+        amountMinor: (old?.amountMinor ?? 0) + value,
+      );
+    }
+    return byKey.values.toList()
+      ..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
   }
 
   /// Thu và chi của một tháng, quy về loại tiền hiển thị.

@@ -148,6 +148,8 @@ class _TichiAppState extends State<TichiApp> with WidgetsBindingObserver {
     TichiColors.dark = _brightness == Brightness.dark;
     _english = _resolveEnglish();
     L10n.en = _english;
+    // Bản cũ không đổi tên mặc định theo ngôn ngữ: sửa lại ngay khi mở app.
+    widget.store.localizeDefaults(_english);
   }
 
   @override
@@ -184,12 +186,14 @@ class _TichiAppState extends State<TichiApp> with WidgetsBindingObserver {
     final next = _resolve();
     final english = _resolveEnglish();
     if ((next == _brightness && english == _english) || !mounted) return;
+    final languageChanged = english != _english;
     setState(() {
       _brightness = next;
       _english = english;
       L10n.en = english;
       TichiColors.dark = next == Brightness.dark;
     });
+    if (languageChanged) widget.store.localizeDefaults(english);
     // Màu của các màn hình đọc từ TichiColors, không qua Theme, nên phải bảo
     // từng phần vẽ lại một lượt.
     WidgetsBinding.instance.addPostFrameCallback((_) {

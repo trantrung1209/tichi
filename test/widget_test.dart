@@ -499,6 +499,47 @@ void main() {
     store.setFestive(true);
   });
 
+  testWidgets('tab Giao dịch có biểu đồ tròn tỷ lệ chi và thu theo danh mục',
+      (tester) async {
+    final now = DateTime.now();
+    final today = '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    late String foodName, billName;
+    await openApp(tester, data: (store) {
+      final cash = store.spendingWallets().first.id;
+      final cats = store.categories('EXPENSE');
+      foodName = cats[0].name;
+      billName = cats[1].name;
+      store.addExpense(
+          requestId: 'a', walletId: cash, amountMinor: 75000, date: today,
+          categoryId: cats[0].id);
+      store.addExpense(
+          requestId: 'b', walletId: cash, amountMinor: 25000, date: today,
+          categoryId: cats[1].id);
+      store.addIncome(
+          requestId: 'c', walletId: cash, amountMinor: 500000, date: today);
+    });
+    final slices = store.categoryBreakdown(now.year, now.month, 'EXPENSE');
+    expect([for (final s in slices) s.amountMinor], [75000, 25000]);
+    expect(slices.first.name, foodName);
+    await openTab(tester, Icons.receipt_long_outlined);
+    expect(find.byKey(const Key('category-charts')), findsOneWidget);
+    final expense = find.byKey(const Key('chart-EXPENSE'));
+    expect(find.descendant(of: expense, matching: find.text('75%')),
+        findsOneWidget);
+    expect(find.descendant(of: expense, matching: find.text(billName)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('chart-INCOME')),
+            matching: find.text('100%')),
+        findsOneWidget);
+    // Chạm biểu đồ chi để xem đủ danh mục.
+    await tester.tap(expense);
+    await tester.pumpAndSettle();
+    expect(find.text('75.000 ₫'), findsWidgets);
+  });
+
   testWidgets('các mục Ngân sách, Tiết kiệm, Thêm mở được với dữ liệu thật',
       (tester) async {
     late String goalId;

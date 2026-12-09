@@ -51,3 +51,43 @@ void seedIfEmpty(FinanceCore core,
     core.setSetting('base_currency', currency);
   });
 }
+
+/// (loại ví, tên tiếng Việt, tên tiếng Anh) của các ví mặc định.
+const _defaultWallets = [
+  ('CASH', 'Tiền mặt', 'Cash'),
+  ('BANK', 'Ngân hàng', 'Bank'),
+  ('SAVINGS', 'Ví tiết kiệm', 'Savings'),
+];
+
+/// Dịch lại tên các ví và danh mục mặc định sang ngôn ngữ đang dùng. Chỉ đổi
+/// những cái còn nguyên tên mặc định của ngôn ngữ kia; tên người dùng tự đặt
+/// giữ nguyên. Trả về true nếu có đổi.
+bool localizeDefaultNames(FinanceCore core, {required bool english}) {
+  var changed = false;
+  void rename(String table, String typeColumn, String type, String vi,
+      String en) {
+    final from = english ? vi : en;
+    final to = english ? en : vi;
+    final rows = core.db.select(
+        'SELECT id FROM $table WHERE $typeColumn = ? AND name = ?',
+        [type, from]);
+    for (final row in rows) {
+      core.db.execute(
+          'UPDATE $table SET name = ? WHERE id = ?', [to, row['id']]);
+      changed = true;
+    }
+  }
+
+  core.runInTransaction(() {
+    for (final (type, vi, en) in _defaultWallets) {
+      rename('wallets', 'type', type, vi, en);
+    }
+    for (final (vi, en, _, _) in _expenseCategories) {
+      rename('categories', 'type', 'EXPENSE', vi, en);
+    }
+    for (final (vi, en, _, _) in _incomeCategories) {
+      rename('categories', 'type', 'INCOME', vi, en);
+    }
+  });
+  return changed;
+}

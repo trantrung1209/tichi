@@ -9,6 +9,7 @@ import '../app/theme.dart';
 import '../core/finance/finance_core.dart';
 import '../core/finance/money.dart';
 import 'add_transaction_screen.dart';
+import 'category_charts.dart';
 import 'icons.dart';
 import 'widgets.dart';
 import '../core/l10n.dart';
@@ -128,6 +129,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
             ),
           ),
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            CategoryCharts(year: _month.year, month: _month.month),
+          ],
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),
